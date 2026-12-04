@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SV300 Practice Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab software, calm and familiar; the same screen students meet at the bench
+   IDEA: a stand-in for the SV300 acquisition screen, clearly marked as a simulator
+   PICTURE: the frame, split beam, hangers and weights, redrawn live from the inputs
+   COLOUR and TYPE: deep instrument blue, olive entry boxes, slate readouts, orange accent; Open Sans
+   LAYOUT: icon rail left; inputs left and right of the rig; readouts above and below, as on the real screen */
+:root{color-scheme:dark;--bg:#163a86;--bg2:#0d2560;--ink:#eef3ff;--olive:#7d8a3c;--olive2:#a6b35a;--slate:#26344f;--line:#9fb6e8;--acc:#ff7a1a;--warn:#ffd166}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 700px at 60% 30%,#2b56b8,var(--bg) 45%,var(--bg2));color:var(--ink);font:15px/1.45 "Open Sans",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+.sim{background:var(--acc);color:#1b1000;font-weight:700;text-align:center;padding:6px 12px;font-size:14px}
+.app{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;padding:14px max(2vw,12px) 24px;max-width:1300px;margin:0 auto}
+.rail{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:12px 8px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.rail button{width:52px;height:52px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;display:grid;place-items:center}
+.rail button[aria-pressed=true]{background:rgba(255,255,255,.2);border-color:#fff}
+.rail button:focus-visible,.zero:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.rail .home{margin-top:auto}
+.rail svg{width:28px;height:28px}
+.brand{font-size:12px;opacity:.8;text-align:center}
+h1{margin:0 0 10px;text-align:center;font-size:clamp(18px,2.6vw,28px);font-weight:600;color:#ffd9a8;text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:6px;text-wrap:balance}
+.screen{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,3fr) minmax(150px,1fr);grid-template-areas:"l top r" "l rig r" "l bot r";gap:8px 18px;align-items:center}
+.col{display:flex;flex-direction:column;gap:22px}.col.l{grid-area:l}.col.r{grid-area:r}
+.field label{display:block;font-size:13px;margin-bottom:4px;color:#dfe7ff}
+.field input{width:100%;max-width:150px;font:400 26px/1 "Open Sans",sans-serif;color:#fff;background:linear-gradient(#8d9a48,var(--olive));border:2px solid #cfd8a0;padding:6px 8px;height:48px}
+.field input.bad{border-color:#ff6b6b;background:#7a3a3a}
+.readwrap{display:flex;align-items:center;justify-content:center;gap:12px}
+.top{grid-area:top}.bot{grid-area:bot}
+.read{background:var(--slate);border:2px solid #8fa3c8;border-radius:10px;padding:6px 18px;text-align:center;min-width:170px}
+.read small{display:block;font-size:12px;color:#cfd9f2}
+.read b{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.zero{width:54px;height:54px;border-radius:50%;border:none;border-left:2px solid #cfe0ff;border-right:2px solid #cfe0ff;background:none;color:#fff;font:600 12px "Open Sans";cursor:pointer}
+.zero:active{transform:rotate(25deg)}
+.rig{grid-area:rig;position:relative;min-height:300px;aspect-ratio:900/560}
+.rig svg{position:absolute;inset:0;width:100%;height:100%}
+.msg{min-height:22px;text-align:center;color:var(--warn);font-size:14px}
+.panel{display:none;background:rgba(5,15,45,.55);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:14px}
+.panel.on{display:block}
+.fig{position:relative;height:260px;margin-bottom:10px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.15);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #cfe0ff;background:rgba(255,255,255,.1);color:#fff;font:600 15px "Open Sans";cursor:pointer;margin:6px 8px 6px 0}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1b1000}
+details{margin-top:14px;background:rgba(5,15,45,.45);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.set{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:10px}
+.set label{font-size:14px;display:flex;flex-direction:column;gap:4px}
+.set input[type=number]{width:120px;font-size:16px;padding:6px;border-radius:6px;border:1px solid #9fb6e8;background:#0f2559;color:#fff;min-height:40px}
+.set input[type=range]{width:180px}
+.note{font-size:13px;opacity:.85;margin:8px 0 0}
+.theory{display:none;color:#b8f5c8;font-size:13px}.showth .theory{display:block}
+@media(max-width:820px){.screen{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"top top" "rig rig" "bot bot" "l r"}.app{grid-template-columns:minmax(0,1fr)}.rail{flex-direction:row;justify-content:center;flex-wrap:wrap}.rail .home{margin-top:0}.brand{display:none}}
+@media(prefers-reduced-motion:reduce){.zero:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Views">
+    <button id="bRun" title="Run / pause acquisition" aria-label="Run or pause"><svg viewBox="0 0 24 24" fill="#ff8a2a"><path id="runIcon" d="M7 4l13 8-13 8z"/></svg></button>
+    <button id="bGraph" title="Shear force and bending moment diagrams" aria-label="Graphs" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M2 19l5-6 3 3 4-7 3 5 5-10"/></svg></button>
+    <button id="bTable" title="Results table" aria-label="Results table" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
+    <button id="bHome" class="home" title="Experiment screen" aria-label="Experiment screen" aria-pressed="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3l10 9h-3v9h-5v-6h-4v6H5v-9H2z"/></svg></button>
+    <div class="brand">Structures SV Series – simulator</div>
+  </nav>
+  <main>
+    <h1>SV300 – Combined Shear Force &amp; Bending Moment Apparatus (Simulator)</h1>
+    <section id="vHome">
+      <div class="screen">
+        <div class="col l">
+          <div class="field"><label for="hp2">Hang Position HP2 (mm)</label><input id="hp2" type="number" inputmode="decimal" value="330"></div>
+          <div class="field"><label for="hp1">Hang Position HP1 (mm)</label><input id="hp1" type="number" inputmode="decimal" value="130"></div>
+          <div class="field"><label for="m1">Mass M1 (kg)</label><input id="m1" type="number" inputmode="decimal" step="0.1" value="0"></div>
+          <div class="field"><label for="m2">Mass M2 (kg)</label><input id="m2" type="number" inputmode="decimal" step="0.1" value="0"></div>
+        </div>
+        <div class="readwrap top"><button class="zero" id="zS" aria-label="Zero shear force">ZERO</button><div class="read"><small>Shear Force SG1 N</small><b id="rS">0.00</b><span class="theory" id="tS"></span></div></div>
+        <div class="rig"><svg id="rig" viewBox="0 0 900 560" role="img" aria-label="Diagram of the beam, supports, split and weight hangers"></svg></div>
+        <div class="readwrap bot"><button class="zero" id="zM" aria-label="Zero bending moment">ZERO</button><div class="read"><small>Bending Moment SG2 N·m</small><b id="rM">0.00</b><span class="theory" id="tM"></span></div></div>
+        <div class="col r">
+          <div class="field"><label for="hp3">Hang Position HP3 (mm)</label><input id="hp3" type="number" inputmode="decimal" value="760"></div>
+          <div class="field"><label for="m3">Mass M3 (kg)</label><input id="m3" type="number" inputmode="decimal" step="0.1" value="0"></div>
+        </div>
+      </div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+      <div style="text-align:center"><button class="btn pri" id="rec">Record reading</button></div>
+    </section>
+    <section class="panel" id="vGraph">
+      <p style="margin:0 0 6px">Theoretical shear force (top) and bending moment (bottom) along the beam. Orange dots are the current zeroed readings at the split, with the bending moment shown as sagging-positive.</p>
+      <div class="fig"><svg id="gS"></svg></div>
+      <div class="fig"><svg id="gM"></svg></div>
+    </section>
+    <section class="panel" id="vTable">
+      <div class="scroll"><table><thead><tr><th>#</th><th>HP1</th><th>HP2</th><th>HP3</th><th>M1</th><th>M2</th><th>M3</th><th>SF meas (N)</th><th>BM meas (N·m)</th></tr></thead><tbody id="tb"><tr><td colspan="9" style="text-align:left">No readings yet. Load the beam, wait for the reading to settle, then press Record reading.</td></tr></tbody></table></div>
+      <button class="btn" id="copy">Copy as CSV</button><button class="btn" id="clr">Clear table</button>
+      <p class="note">Values are recorded exactly as displayed, just as at the bench. Students work out the theory and the % error themselves.</p>
+    </section>
+    <details>
+      <summary>Instructor settings</summary>
+      <div class="set">
+        <label>Left support A (mm)<input id="sa" type="number" value="5"></label>
+        <label>Right support B (mm)<input id="sb" type="number" value="895"></label>
+        <label>Max sensor error ±<span id="eV">5</span>%<input id="err" type="range" min="0" max="20" value="5"></label>
+        <label>Noise (N or N·m)<input id="noi" type="number" step="0.005" value="0.01"></label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input id="dr" type="checkbox" checked> Slow zero drift</label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input id="th" type="checkbox"> Show theory under readouts</label>
+      </div>
+      <button class="btn" id="newS">New session (new random errors)</button>
+      <p class="note">Split at 550 mm. The bending moment sensor offset on the real rig is 87.9 mm; the simulator works directly in N·m at the split. Sign convention matches the bench screen: shear is shown positive for a net upward reaction to the right of the split, and a sagging moment is shown negative. Readings start with a zero error, like the real rig, so students must press ZERO with no masses on first.</p>
+    </details>
+  </main>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const g=9.81,SPLIT=550,BEAM=900;
+const ids=['hp1','hp2','hp3','m1','m2','m3'];
+let S={},run=true,view='home',rows=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function session(){const e=+$('err').value/100;S={gS:1+rnd(-e,e),gM:1+rnd(-e,e),oS:rnd(0.4,1.1),oM:rnd(-1.4,-0.9),tS:0,tM:0,dS:0,dM:0,fS:0,fM:0,ready:false}}
+function inputs(){const v={};ids.forEach(k=>v[k]=parseFloat($(k).value));v.a=parseFloat($('sa').value);v.b=parseFloat($('sb').value);return v}
+function check(v){let m=[];ids.forEach(k=>$(k).classList.remove('bad'));
+ if(!(v.b>v.a)||v.a<0||v.b>BEAM||v.a>=SPLIT||v.b<=SPLIT)m.push('Check the support positions in instructor settings.');
+ [1,2,3].forEach(i=>{const p=v['hp'+i],mm=v['m'+i];
+  if(!isFinite(p)||p<=v.a||p>=v.b){$('hp'+i).classList.add('bad');m.push('HP'+i+' must lie between the supports.')}
+  else if(Math.abs(p-SPLIT)<30){$('hp'+i).classList.add('bad');m.push('HP'+i+' is on the split hardware; move it at least 30 mm away.')}
+  if(!isFinite(mm)||mm<0||mm>1){$('m'+i).classList.add('bad');m.push('M'+i+' must be 0 to 1 kg.')}});
+ return m}
+function theory(v){const L=(v.b-v.a)/1000;let RB=0,W=0;const loads=[1,2,3].map(i=>({x:v['hp'+i],w:(v['m'+i]||0)*g}));
+ loads.forEach(l=>{W+=l.w;RB+=l.w*(l.x-v.a)/1000});RB/=L;const RA=W-RB;
+ let Vr=RB,Ms=RB*(v.b-SPLIT)/1000;loads.forEach(l=>{if(l.x>SPLIT){Vr-=l.w;Ms-=l.w*(l.x-SPLIT)/1000}});
+ return{RA,RB,W,loads,V:Vr,M:Ms}}
+const X=mm=>60+mm*780/BEAM;
+function drawRig(v){const t=$('rig');const by=250;let h='';
+ h+='<rect x="20" y="40" width="860" height="26" fill="#b9c6de" stroke="#8090b0"/><rect x="20" y="470" width="860" height="26" fill="#b9c6de" stroke="#8090b0"/>';
+ h+='<rect x="20" y="40" width="30" height="500" fill="#c9d3e6" stroke="#8090b0"/><rect x="850" y="40" width="30" height="500" fill="#c9d3e6" stroke="#8090b0"/>';
+ h+='<rect x="'+X(0)+'" y="'+(by-14)+'" width="'+(X(BEAM)-X(0))+'" height="28" fill="#1d2433" stroke="#cdd8f0"/>';
+ for(let i=0;i<=BEAM;i+=50)h+='<line x1="'+X(i)+'" x2="'+X(i)+'" y1="'+(by-2)+'" y2="'+(by+(i%100?5:10))+'" stroke="#fff" stroke-width="1"/>'+(i%100?'':'<text x="'+X(i)+'" y="'+(by-4)+'" fill="#fff" font-size="12" text-anchor="middle">'+i/10+'</text>');
+ [v.a,v.b].forEach(p=>{if(isFinite(p))h+='<path d="M'+X(p)+' '+(by+14)+'l-16 28h32z" fill="#ff8a2a" stroke="#fff"/><rect x="'+(X(p)-44)+'" y="'+(by+42)+'" width="88" height="10" fill="#1d2433"/>'});
+ const sx=X(SPLIT);h+='<line x1="'+sx+'" x2="'+sx+'" y1="'+(by-14)+'" y2="'+(by+14)+'" stroke="#ff8a2a" stroke-width="3"/>';
+ h+='<path d="M'+(sx-10)+' '+(by-70)+'l40 10 15 60-25 20-30-20z" fill="#2b3f80" stroke="#cdd8f0"/><path d="M'+(sx-30)+' '+(by+14)+'l30 0 0 60-50 0z" fill="#2b3f80" stroke="#cdd8f0"/>';
+ h+='<rect x="'+(sx-18)+'" y="'+(by-10)+'" width="36" height="20" fill="#ff8a2a"/><text x="'+sx+'" y="'+(by+4)+'" font-size="10" text-anchor="middle" fill="#1b1000">SPLIT</text>';
+ [1,2,3].forEach(i=>{const p=v['hp'+i],m=v['m'+i]||0;if(!isFinite(p))return;const x=X(p);
+  h+='<path d="M'+(x-8)+' '+(by-22)+'h16l-8 8z" fill="#2b3f80"/><line x1="'+x+'" x2="'+x+'" y1="'+(by+14)+'" y2="'+(by+90)+'" stroke="#2b3f80" stroke-width="6"/>';
+  h+='<line x1="'+x+'" x2="'+x+'" y1="'+(by+90)+'" y2="'+(by+150)+'" stroke="#d4a842" stroke-width="3"/>';
+  const n=Math.max(1,Math.round(m*10));for(let k=0;k<n;k++)h+='<rect x="'+(x-20)+'" y="'+(by+150+k*12)+'" width="40" height="11" rx="2" fill="'+(m>0?'#c9a24a':'#7d6a3a')+'" stroke="#6b5420"/>';
+  h+='<text x="'+x+'" y="'+(by+50)+'" font-size="13" text-anchor="middle" fill="#cfe0ff" dx="22">HP'+i+'</text>'});
+ t.innerHTML=h}
+function rawTargets(v){const T=theory(v);return{S:T.V*S.gS,M:-T.M*S.gM,T}}
+let last=null;
+function tick(){const v=inputs(),bad=check(v);$('msg').textContent=bad[0]||'';
+ if(!run){return}
+ const ok=!bad.length,tg=ok?rawTargets(v):{S:S.tS,M:S.tM};
+ S.tS+= (tg.S-S.tS)*0.25;S.tM+=(tg.M-S.tM)*0.25;
+ if($('dr').checked){S.oS+=rnd(-1,1)*0.004;S.oM+=rnd(-1,1)*0.004}
+ const n=Math.max(0,+$('noi').value||0);
+ const dS=S.tS+S.oS-S.fS+rnd(-n,n),dM=S.tM+S.oM-S.fM+rnd(-n,n);
+ S.dS=dS;S.dM=dM;$('rS').textContent=dS.toFixed(2);$('rM').textContent=dM.toFixed(2);
+ if(ok&&tg.T){$('tS').textContent='theory '+tg.T.V.toFixed(3)+' N';$('tM').textContent='theory '+(-tg.T.M).toFixed(3)+' N·m'}
+ if(view==='graph')drawGraphs()}
+function redraw(){const v=inputs();check(v);drawRig(v);if(view==='graph')drawGraphs()}
+function plot(svg,fn,ptY,unit,col){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const v=inputs();if(check(v).length){svg.innerHTML='';return}
+ const T=theory(v),pts=[];for(let x=v.a;x<=v.b;x+=1)pts.push([x,fn(T,x,v)]);
+ let mx=Math.max(0.1,...pts.map(p=>Math.abs(p[1])),Math.abs(ptY));const pl=56,pr=14,pt=22,pb=28;
+ const sx=x=>pl+(x-v.a)/(v.b-v.a)*(W-pl-pr),sy=y=>pt+(1-(y+mx)/(2*mx))*(H-pt-pb);
+ let h='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+sy(0)+'" y2="'+sy(0)+'" stroke="#9fb6e8"/>';
+ h+='<line x1="'+sx(SPLIT)+'" x2="'+sx(SPLIT)+'" y1="'+pt+'" y2="'+(H-pb)+'" stroke="#ff8a2a" stroke-dasharray="4 4"/><text x="'+(sx(SPLIT)+4)+'" y="'+(pt+10)+'" fill="#ffb37a" font-size="12">split 550</text>';
+ h+='<path d="M'+pts.map(p=>sx(p[0]).toFixed(1)+' '+sy(p[1]).toFixed(1)).join('L')+'" fill="none" stroke="'+col+'" stroke-width="2.5"/>';
+ h+='<text x="4" y="'+(sy(mx)+4)+'" fill="#cfd9f2" font-size="12">'+mx.toFixed(2)+'</text><text x="4" y="'+(sy(-mx)+4)+'" fill="#cfd9f2" font-size="12">'+(-mx).toFixed(2)+'</text><text x="4" y="'+(sy(0)+4)+'" fill="#cfd9f2" font-size="12">0</text>';
+ h+='<text x="'+pl+'" y="14" fill="#fff" font-size="13" font-weight="600">'+unit+'</text><text x="'+(W-pr)+'" y="'+(H-8)+'" fill="#cfd9f2" font-size="12" text-anchor="end">position along beam (mm)</text>';
+ h+='<circle cx="'+sx(SPLIT)+'" cy="'+sy(ptY)+'" r="6" fill="#ff7a1a" stroke="#fff"/>';
+ svg.innerHTML=h}
+function drawGraphs(){
+ plot($('gS'),(T,x,v)=>{let V=T.RA;T.loads.forEach(l=>{if(l.x<=x)V-=l.w});return -V},S.dS,'Shear force (N) – screen sign convention','#7fd3ff');
+ plot($('gM'),(T,x,v)=>{let M=T.RA*(x-v.a)/1000;T.loads.forEach(l=>{if(l.x<x)M-=l.w*(x-l.x)/1000});return M},-S.dM,'Bending moment (N·m) – sagging positive','#b8f5c8')}
+const views={home:'vHome',graph:'vGraph',table:'vTable'};
+function show(k){view=k;$('vHome').style.display=k==='home'?'':'none';$('vGraph').classList.toggle('on',k==='graph');$('vTable').classList.toggle('on',k==='table');
+ $('bHome').setAttribute('aria-pressed',k==='home');$('bGraph').setAttribute('aria-pressed',k==='graph');$('bTable').setAttribute('aria-pressed',k==='table');if(k==='graph')drawGraphs()}
+function renderRows(){$('tb').innerHTML=rows.length?rows.map((r,i)=>'<tr><td>'+(i+1)+'</td>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="9" style="text-align:left">No readings yet.</td></tr>'}
+$('bRun').onclick=()=>{run=!run;$('runIcon').setAttribute('d',run?'M7 4l13 8-13 8z':'M6 4h4v16H6zM14 4h4v16h-4z')};
+$('bGraph').onclick=()=>show('graph');$('bTable').onclick=()=>show('table');$('bHome').onclick=()=>show('home');
+$('zS').onclick=()=>{S.fS+=S.dS};$('zM').onclick=()=>{S.fM+=S.dM};
+$('rec').onclick=()=>{const v=inputs();if(check(v).length)return;rows.push([v.hp1,v.hp2,v.hp3,v.m1,v.m2,v.m3,S.dS.toFixed(2),S.dM.toFixed(2)]);renderRows();$('msg').textContent='Reading '+rows.length+' recorded (see the table view).'};
+$('copy').onclick=async()=>{const csv='HP1,HP2,HP3,M1,M2,M3,SF_N,BM_Nm\n'+rows.map(r=>r.join(',')).join('\n');try{await navigator.clipboard.writeText(csv);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy as CSV',1500)};
+$('clr').onclick=()=>{rows=[];renderRows()};
+$('err').oninput=()=>{$('eV').textContent=$('err').value};
+$('newS').onclick=()=>{session();redraw()};
+$('th').onchange=()=>document.body.classList.toggle('showth',$('th').checked);
+[...ids,'sa','sb'].forEach(k=>$(k).addEventListener('input',redraw));
+const ro=new ResizeObserver(()=>{if(view==='graph')drawGraphs()});ro.observe($('vGraph'));
+session();redraw();setInterval(tick,300);
+}
+</script>
+</body>
+</html>
